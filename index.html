@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Dashboard de Visitas - AVIL Tecidos e Aviamentos</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+  <!-- Chart.js para gráficos -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <!-- SheetJS para ler e gerar Excel (.xlsx) no navegador -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <!-- Ícones (Remix Icon) -->
+  <link href="https://cdn.jsdelivr.net/npm/remixicon@4.3.0/fonts/remixicon.css" rel="stylesheet" />
+
+  <link rel="stylesheet" href="src/css/styles.css">
+  <style>
+    @media print {
+      .print-hidden {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+
+<body class="theme-light">
+  <div class="dashboard-shell">
+    <!-- HEADER -->
+    <header class="header">
+      <div class="header-main">
+        <div class="logo-pill">
+          <img src="Logo Avil 2019.png" alt="AVIL Tecidos e Aviamentos" />
+        </div>
+
+        <div class="title-block">
+          <h1>
+            Painel de Visitas & Vendas
+            <span class="pill-period" id="periodLabel">Representantes · Período não definido</span>
+          </h1>
+          <p>
+            Visão 360º da performance comercial AVIL: visitas, vendas, oportunidades e concorrência,
+            com análise por representante.
+          </p>
+          <div class="title-meta">
+            <span class="meta-dot">
+              <i class="ri-bar-chart-2-line"></i>
+              <span>Dashboard dinâmico · Excel & Web</span>
+            </span>
+            <span class="meta-dot">
+              <i class="ri-shield-check-line"></i>
+              <span>Regra de visita única (cliente + dia)</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <!-- Controle técnico (importar XLSX) escondido no modo apresentação -->
+        <div class="control-row technical-control">
+          <div class="select-group">
+            <label for="fileInput">Importar planilha (.xlsx)</label>
+            <div class="pill-input">
+              <i class="ri-upload-cloud-2-line"></i>
+              <input type="file" id="fileInput" accept=".xlsx,.xls" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Filtro + tema -->
+        <div class="control-row">
+          <div class="select-group">
+            <label for="repFilter">Segmentação por representante</label>
+            <select id="repFilter">
+              <option value="__ALL__">GERAL (TODOS)</option>
+            </select>
+          </div>
+
+          <div class="toggle-wrap">
+            <i class="ri-magic-line"></i>
+            <span class="toggle-label-strong">Visual</span>
+            <span>Clean</span>
+            <label class="switch">
+              <input type="checkbox" id="themeToggle" />
+              <span class="slider"></span>
+            </label>
+            <span>Dark</span>
+          </div>
+        </div>
+
+        <!-- Ações: apresentação + exportações -->
+        <div class="control-row action-row">
+          <button class="btn btn-ghost" id="btnPresentation">🎥 Modo apresentação</button>
+          <button class="btn btn-primary" id="btnExportPDF">
+            <i class="ri-file-pdf-2-line"></i>
+            Exportar PDF
+          </button>
+          <div class="export-dropdown" id="dropdownVisitas">
+            <button class="btn btn-outline dropdown-trigger">
+              <i class="ri-file-excel-2-line"></i>
+              Visitas tratadas
+              <i class="ri-arrow-down-s-line"></i>
+            </button>
+            <div class="export-dropdown-menu">
+              <button class="export-dropdown-item" id="btnExportVisitasXLSX">
+                <i class="ri-file-excel-line"></i> Planilha (XLSX)
+              </button>
+              <button class="export-dropdown-item" id="btnExportVisitasPDF">
+                <i class="ri-file-pdf-line"></i> Documento (PDF)
+              </button>
+            </div>
+          </div>
+
+          <div class="export-dropdown" id="dropdownFaltas">
+            <button class="btn btn-outline dropdown-trigger">
+              <i class="ri-file-excel-2-line"></i>
+              Produtos em falta
+              <i class="ri-arrow-down-s-line"></i>
+            </button>
+            <div class="export-dropdown-menu">
+              <button class="export-dropdown-item" id="btnExportFaltasXLSX">
+                <i class="ri-file-excel-line"></i> Planilha (XLSX)
+              </button>
+              <button class="export-dropdown-item" id="btnExportFaltasPDF">
+                <i class="ri-file-pdf-line"></i> Documento (PDF)
+              </button>
+            </div>
+          </div>
+
+          <div class="export-dropdown" id="dropdownDiv">
+            <button class="btn btn-outline dropdown-trigger">
+              <i class="ri-file-excel-2-line"></i>
+              Divergências
+              <i class="ri-arrow-down-s-line"></i>
+            </button>
+            <div class="export-dropdown-menu">
+              <button class="export-dropdown-item" id="btnExportDivXLSX">
+                <i class="ri-file-excel-line"></i> Planilha (XLSX)
+              </button>
+              <button class="export-dropdown-item" id="btnExportDivPDF">
+                <i class="ri-file-pdf-line"></i> Documento (PDF)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- KPIs -->
+    <section class="summary-grid">
+      <article class="card">
+        <div class="kpi-header">
+          <span class="kpi-label">Visitas únicas</span>
+          <span class="kpi-icon-wrap">
+            <i class="ri-user-location-line"></i>
+          </span>
+        </div>
+        <div class="card-value" id="kpiTotalVisits">–</div>
+        <p class="card-sub">
+          Clientes visitados (mesmo cliente no mesmo dia conta apenas 1 visita).
+        </p>
+      </article>
+
+      <article class="card">
+        <div class="kpi-header">
+          <span class="kpi-label">Valor total vendido</span>
+          <span class="kpi-icon-wrap">
+            <i class="ri-cash-line"></i>
+          </span>
+        </div>
+        <div class="card-value" id="kpiTotalSales">–</div>
+        <p class="card-sub">
+          Soma geral das vendas no período selecionado.
+        </p>
+      </article>
+
+      <article class="card">
+        <div class="kpi-header">
+          <span class="kpi-label">Média de visitas / dia</span>
+          <span class="kpi-icon-wrap">
+            <i class="ri-timer-flash-line"></i>
+          </span>
+        </div>
+        <div class="card-value" id="kpiAvgVisitsDay">–</div>
+        <p class="card-sub">
+          Média calculada considerando os dias com pelo menos uma visita registrada.
+        </p>
+      </article>
+
+      <article class="card">
+        <div class="kpi-header">
+          <span class="kpi-label">Produtos em falta</span>
+          <span class="kpi-icon-wrap">
+            <i class="ri-alert-line"></i>
+          </span>
+        </div>
+        <div class="card-value" id="kpiMissingProducts">–</div>
+        <p class="card-sub">
+          Total de registros na aba <strong>Em Falta</strong>.
+        </p>
+      </article>
+    </section>
+
+    <!-- GRÁFICOS PRINCIPAIS -->
+    <section class="grid-2">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-header-title">
+              <i class="ri-user-location-line"></i>
+              Número de visitas/ligações por representante
+            </div>
+            <div class="card-header-sub" id="visitsChartSubtitle">
+              Total de visitas: –
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="visitsChart"></canvas>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-header-title">
+              <i class="ri-cash-line"></i>
+              Valor total vendido por representante
+            </div>
+            <div class="card-header-sub">
+              Considerando o valor total comprado por cliente.
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="salesChart"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <section class="grid-2">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-header-title">
+              <i class="ri-time-line"></i>
+              Média de visitas/ligações por dia · representante
+            </div>
+            <div class="card-header-sub">
+              Média baseada em visitas únicas (cliente + data).
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="avgVisitsChart"></canvas>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-header-title">
+              <i class="ri-hand-heart-line"></i>
+              Tipo de visita por representante
+            </div>
+            <div class="card-header-sub">
+              Distribuição de tipos (LIGAÇÃO, PRESENCIAL etc.) com base nos check-ins.
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrapper-sm">
+          <canvas id="visitTypeChart"></canvas>
+        </div>
+      </article>
+    </section>
+
+
+    <!-- GRÁFICOS POR TIPO DE CONTATO (VISITA x LIGAÇÃO) -->
+    <section class="grid-2">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-header-title">
+              <i class="ri-user-location-line"></i>
+              Número de visitas por representante · VISITA presencial
+            </div>
+            <div class="card-header-sub" id="visitsChartVisitaSubtitle">
+              Total de visitas (visita presencial): –
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="visitsChartVisita"></canvas>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-header-title">
+              <i class="ri-phone-line"></i>
+              Número de visitas por representante · LIGAÇÃO
+            </div>
+            <div class="card-header-sub" id="visitsChartLigacaoSubtitle">
+              Total de visitas (ligação): –
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="visitsChartLigacao"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <section class="grid-2">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-header-title">
+              <i class="ri-cash-line"></i>
+              Valor total vendido por representante · VISITA presencial
+            </div>
+            <div class="card-header-sub">
+              Considerando vendas originadas de atendimentos presenciais.
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="salesChartVisita"></canvas>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-header-title">
+              <i class="ri-phone-line"></i>
+              Valor total vendido por representante · LIGAÇÃO
+            </div>
+            <div class="card-header-sub">
+              Considerando vendas originadas via ligação.
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="salesChartLigacao"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <section class="grid-2">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-header-title">
+              <i class="ri-time-line"></i>
+              Média de visitas por dia · VISITA presencial
+            </div>
+            <div class="card-header-sub">
+              Média baseada em visitas presenciais únicas (cliente + data).
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="avgVisitsChartVisita"></canvas>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-header-title">
+              <i class="ri-phone-line"></i>
+              Média de visitas por dia · LIGAÇÃO
+            </div>
+            <div class="card-header-sub">
+              Média baseada em ligações únicas (cliente + data).
+            </div>
+          </div>
+        </div>
+        <div class="chart-wrapper">
+          <canvas id="avgVisitsChartLigacao"></canvas>
+        </div>
+      </article>
+    </section>
+
+    <!-- TABELAS -->
+
+
+    <!-- MAPA DE CALOR POR DIA DA SEMANA -->
+    <section class="grid-1">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-header-title">
+              <i class="ri-calendar-check-line"></i>
+              Mapa de calor · Visitas por dia da semana
+            </div>
+            <div class="card-header-sub">
+              Intensidade de visitas únicas (cliente + data) distribuída por dia da semana.
+            </div>
+          </div>
+        </div>
+        <div id="weekdayHeatmap" class="heatmap-grid"></div>
+      </article>
+    </section>
+
+    <section class="grid-1">
+      <article class="card" id="cardFaltas">
+        <div class="card-header">
+          <div>
+            <div class="card-header-title">
+              <i class="ri-alert-line"></i>
+              Produtos em falta
+            </div>
+            <div class="card-header-sub">
+              Dados provenientes da aba <strong>Em Falta</strong>.
+            </div>
+          </div>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Representante</th>
+                <th>Cliente</th>
+                <th>Produto</th>
+                <th>Quantidade</th>
+                <th>Data</th>
+              </tr>
+            </thead>
+            <tbody id="faltasTableBody"></tbody>
+          </table>
+        </div>
+      </article>
+
+      <article class="card" id="cardDivergencias">
+        <div class="card-header">
+          <div>
+            <div class="card-header-title">
+              <i class="ri-scales-3-line"></i>
+              Divergência de preço
+            </div>
+            <div class="card-header-sub">
+              Preço Avil x Concorrência, % de diferença e condição de pagamento
+              (aba <strong>Divergencia</strong>).
+            </div>
+          </div>
+        </div>
+        <div class="table-wrapper">
+          <table>
+            <thead>
+              <tr>
+                <th>Representante</th>
+                <th>Cliente</th>
+                <th>Produto</th>
+                <th class="text-right">Concorrência</th>
+                <th class="text-right">Avil</th>
+                <th class="text-right">% Diferença</th>
+                <th>Condição</th>
+                <th>Data</th>
+              </tr>
+            </thead>
+            <tbody id="divTableBody"></tbody>
+          </table>
+        </div>
+      </article>
+    </section>
+
+    <!-- PAINEL DE INSIGHTS INTELIGENTES -->
+    <section class="grid-1">
+      <article class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-header-title">
+              <i class="ri-lightbulb-flash-line"></i>
+              Painel de Insights Inteligentes
+            </div>
+            <div class="card-header-sub">
+              Análises automáticas geradas localmente a partir dos dados da planilha.
+            </div>
+          </div>
+        </div>
+        <div class="insights-grid">
+          <div class="insight-item">
+            <div class="insight-title">
+              <i class="ri-trophy-line"></i>
+              Representantes com melhor conversão
+            </div>
+            <p class="insight-text" id="insightMelhorConversao">Aguardando dados de visitas e vendas para calcular a
+              conversão.</p>
+          </div>
+          <div class="insight-item">
+            <div class="insight-title">
+              <i class="ri-team-line"></i>
+              Representantes que mais visitam
+            </div>
+            <p class="insight-text" id="insightMaisVisitam">Aguardando dados de check-ins para listar os representantes
+              com mais visitas.</p>
+          </div>
+          <div class="insight-item">
+            <div class="insight-title">
+              <i class="ri-shopping-bag-3-line"></i>
+              Produtos mais buscados
+            </div>
+            <p class="insight-text" id="insightProdutosBuscados">Sem dados ainda sobre produtos comprados.</p>
+          </div>
+          <div class="insight-item">
+            <div class="insight-title">
+              <i class="ri-error-warning-line"></i>
+              Produtos que mais faltam
+            </div>
+            <p class="insight-text" id="insightProdutosFaltam">Nenhum registro de produtos em falta foi carregado.</p>
+          </div>
+          <div class="insight-item">
+            <div class="insight-title">
+              <i class="ri-exchange-dollar-line"></i>
+              Produto com a maior divergência de preço
+            </div>
+            <p class="insight-text" id="insightMaiorDivergencia">Ainda não há divergências de preço suficientes para
+              análise.</p>
+          </div>
+          <div class="insight-item" style="grid-column: 1 / -1;">
+            <div class="insight-title">
+              <i class="ri-calendar-event-line"></i>
+              Resumo automático do mês
+            </div>
+            <p class="insight-text" id="insightResumoMes">Importe a planilha e selecione o representante (ou "Todos")
+              para ver um resumo automático do período.</p>
+          </div>
+        </div>
+      </article>
+    </section>
+
+
+    <p class="footer-note">
+      Observação: se o mesmo cliente aparece na mesma data para o mesmo representante nos
+      <strong>Check-ins</strong>, conta como <strong>apenas uma visita</strong>. Essa regra vale para o gráfico
+      de número de visitas e para a média de visitas por dia.
+    </p>
+  </div>
+
+
+  <!-- MODAL DETALHAMENTO DE VENDAS -->
+  <div id="salesDetailModal" class="detail-modal hidden" aria-hidden="true">
+    <div class="detail-modal-overlay" id="salesDetailOverlay"></div>
+    <div class="detail-modal-panel" role="dialog" aria-modal="true" aria-labelledby="salesDetailTitle">
+      <div class="detail-modal-header">
+        <div>
+          <div class="detail-modal-title" id="salesDetailTitle">
+            <i class="ri-cash-line"></i>
+            <span>Detalhamento de vendas</span>
+          </div>
+          <p class="detail-modal-subtitle" id="salesDetailSubtitle">
+            Visualize, em nível de linha, todas as vendas consideradas no KPI "Valor total vendido".
+          </p>
+        </div>
+        <button class="detail-modal-close" id="salesDetailClose" type="button" aria-label="Fechar detalhamento">
+          <i class="ri-close-line"></i>
+        </button>
+      </div>
+
+      <div class="detail-modal-summary">
+        <div>
+          <div class="detail-modal-summary-main" id="salesDetailTotalValue">R$ 0,00</div>
+          <div class="detail-modal-summary-meta" id="salesDetailCount">Nenhum registro carregado.</div>
+        </div>
+        <div class="detail-modal-summary-meta">
+          Ordenação padrão: <strong>Data da venda (mais antiga → mais recente)</strong>.
+          Clique em Cliente, Produto ou Total para reordenar.
+        </div>
+      </div>
+
+      <div class="detail-modal-table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th class="sortable" data-sort="data">Data da venda</th>
+              <th>Representante</th>
+              <th class="sortable" data-sort="cliente">Cliente</th>
+              <th class="sortable" data-sort="produto">Produto</th>
+              <th class="text-right">Quantidade</th>
+              <th class="text-right">Preço unitário</th>
+              <th class="text-right sortable" data-sort="total">Total</th>
+            </tr>
+          </thead>
+          <tbody id="salesDetailBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/js/app.js"></script>
+</body>
+
+</html>

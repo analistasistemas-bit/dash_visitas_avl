@@ -1,0 +1,24 @@
+# Dependências
+node_modules/
+package-lock.json
+
+# Arquivos de sistema
+.DS_Store
+Thumbs.db
+
+# IDE e ferramentas
+.vscode/
+.idea/
+.fleet/
+.vsh/
+
+# Artefatos Anti-gravidade e IA
+.agent/
+.agents/
+.gemini/
+.antigravity/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
